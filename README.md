@@ -2,6 +2,8 @@
 
 A hands-on learning journey through NYC Taxi & Limousine Commission (TLC) trip data using [Marimo](https://marimo.io/) reactive notebooks.
 
+![Marimo reactive dependency graph](data/docs/screenshots/marimo-dag.png)
+
 ## The Data
 
 NYC TLC publishes trip records for:
