@@ -1,0 +1,128 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v4
+        with:
+          version: "0.5.x"
+
+      - name: Set up Python
+        run: uv python install 3.12
+
+      - name: Install dependencies
+        run: uv sync
+
+      - name: Download data files
+        run: |
+          mkdir -p data
+          curl -A "Mozilla/5.0" -o data/fhvhv_tripdata_2025-01.parquet \
+            https://d37ci6vzurychx.cloudfront.net/trip-data/fhvhv_tripdata_2025-01.parquet
+          curl -A "Mozilla/5.0" -o data/fhvhv_tripdata_2024-12.parquet \
+            https://d37ci6vzurychx.cloudfront.net/trip-data/fhvhv_tripdata_2024-12.parquet
+
+      - name: Export notebooks
+        run: |
+          mkdir -p public
+          uv run marimo export html notebooks/01_marimo_fundamentals.py -o public/01_marimo_fundamentals.html --include-code || true
+          uv run marimo export html notebooks/02_data_loading.py -o public/02_data_loading.html --include-code || true
+          uv run marimo export html notebooks/03_yellow_green_eda.py -o public/03_yellow_green_eda.html --include-code || true
+          uv run marimo export html notebooks/04_hvfhs_deep_dive.py -o public/04_hvfhs_deep_dive.html --include-code || true
+          uv run marimo export html notebooks/05_summary.py -o public/05_summary.html --include-code || true
+
+      - name: Create index page
+        run: |
+          cat > public/index.html << 'EOF'
+          <!DOCTYPE html>
+          <html lang="en">
+          <head>
+              <meta charset="UTF-8">
+              <meta name="viewport" content="width=device-width, initial-scale=1.0">
+              <title>NYC Taxi Data Explorer | Marimo Notebooks</title>
+              <style>
+                  * { box-sizing: border-box; margin: 0; padding: 0; }
+                  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #1a1a1a; background: #fafafa; min-height: 100vh; }
+                  .container { max-width: 720px; margin: 0 auto; padding: 4rem 1.5rem; }
+                  h1 { font-size: 2rem; font-weight: 700; margin-bottom: 0.5rem; }
+                  .subtitle { color: #666; margin-bottom: 2.5rem; font-size: 1.1rem; }
+                  .highlight { background: linear-gradient(120deg, #ffd54f 0%, #ffecb3 100%); padding: 0 0.25rem; }
+                  .notebooks { display: flex; flex-direction: column; gap: 1rem; }
+                  .notebook { background: white; border: 1px solid #e5e5e5; border-radius: 8px; padding: 1.25rem 1.5rem; text-decoration: none; color: inherit; transition: all 0.15s ease; }
+                  .notebook:hover { border-color: #000; transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+                  .notebook-title { font-weight: 600; font-size: 1.05rem; margin-bottom: 0.25rem; }
+                  .notebook-desc { color: #666; font-size: 0.9rem; }
+                  .featured { border: 2px solid #000; background: #fffde7; }
+                  .footer { margin-top: 3rem; padding-top: 2rem; border-top: 1px solid #e5e5e5; color: #666; font-size: 0.85rem; }
+                  .footer a { color: #000; }
+                  .tech { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
+                  .tech span { background: #f0f0f0; padding: 0.25rem 0.5rem; border-radius: 4px; font-size: 0.8rem; }
+              </style>
+          </head>
+          <body>
+              <div class="container">
+                  <h1>NYC Taxi Data Explorer</h1>
+                  <p class="subtitle">Reactive notebooks analysing <span class="highlight">22M+ rideshare trips</span> and the impact of NYC's congestion pricing (Jan 5, 2025)</p>
+                  <div class="notebooks">
+                      <a href="05_summary.html" class="notebook featured">
+                          <div class="notebook-title">Congestion Pricing Impact Analysis</div>
+                          <div class="notebook-desc">Interactive dashboard exploring how the $9 toll affected Uber, Lyft, and Via patterns</div>
+                      </a>
+                      <a href="01_marimo_fundamentals.html" class="notebook">
+                          <div class="notebook-title">01 Marimo Fundamentals</div>
+                          <div class="notebook-desc">Introduction to reactive notebooks, cells, and the execution DAG</div>
+                      </a>
+                      <a href="02_data_loading.html" class="notebook">
+                          <div class="notebook-title">02 Data Loading</div>
+                          <div class="notebook-desc">Loading TLC parquet files with DuckDB and Polars</div>
+                      </a>
+                      <a href="03_yellow_green_eda.html" class="notebook">
+                          <div class="notebook-title">03 Yellow & Green Taxi EDA</div>
+                          <div class="notebook-desc">Exploratory analysis of traditional taxi trip patterns</div>
+                      </a>
+                      <a href="04_hvfhs_deep_dive.html" class="notebook">
+                          <div class="notebook-title">04 HVFHS Deep Dive</div>
+                          <div class="notebook-desc">Uber, Lyft, Via analysis with company mapping and fare breakdowns</div>
+                      </a>
+                  </div>
+                  <div class="footer">
+                      <p>Built with <a href="https://marimo.io">Marimo</a> | Data from <a href="https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page">NYC TLC</a> | <a href="https://github.com/ettysekhon/nyc-taxi-marimo">Source</a></p>
+                      <div class="tech"><span>Marimo</span><span>DuckDB</span><span>Polars</span><span>Plotly</span></div>
+                  </div>
+              </div>
+          </body>
+          </html>
+          EOF
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

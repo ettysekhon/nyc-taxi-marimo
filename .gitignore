@@ -1,0 +1,30 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Marimo session files
+notebooks/__marimo__/
+
+# Notebooks not ready for commit
+notebooks/04_solutions.py
+notebooks/05_taxi_zones_geospatial.py
+notebooks/06_h3_hexagonal.py
+notebooks/07_incremental_patterns.py
+notebooks/08_timeseries_forecasting.py
+notebooks/09_deployment.py
+
+# Generated exports
+public/
+
+# Data files (too large)
+data/*.parquet
+
+# OS files
+.DS_Store

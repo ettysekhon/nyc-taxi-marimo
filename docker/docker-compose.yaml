@@ -1,0 +1,49 @@
+# NYC Taxi Marimo - Docker Compose Configuration
+#
+# Usage:
+#   docker-compose up        # Start Marimo server
+#   docker-compose up -d     # Start in background
+#   docker-compose down      # Stop and remove containers
+#   docker-compose logs -f   # Follow logs
+
+services:
+  marimo:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    container_name: nyc-taxi-marimo
+    ports:
+      - "2718:2718"
+    volumes:
+      # Mount notebooks for live editing (changes persist)
+      - ../notebooks:/app/notebooks
+      # Mount data directory for downloaded datasets
+      - ../data:/app/data
+      # Mount utils for development
+      - ../utils:/app/utils
+    environment:
+      # Marimo configuration
+      - MARIMO_OUTPUT_MAX_BYTES=10000000 # 10MB max output
+    restart: unless-stopped
+
+  # Optional: Run static export for GitHub Pages
+  export:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    container_name: nyc-taxi-export
+    volumes:
+      - ../notebooks:/app/notebooks:ro
+      - ../data:/app/data:ro
+      - ../utils:/app/utils:ro
+      - ../output:/app/output
+    command: >
+      sh -c "
+        mkdir -p /app/output &&
+        for nb in /app/notebooks/*.py; do
+          echo Exporting $$nb...
+          marimo export html $$nb -o /app/output/$$(basename $$nb .py).html
+        done
+      "
+    profiles:
+      - export # Only run with: docker-compose --profile export up export
